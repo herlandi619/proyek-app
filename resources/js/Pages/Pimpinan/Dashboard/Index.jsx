@@ -6,7 +6,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 
 export default function Index({ auth, projects, summary, filters }) {
     const { flash } = usePage().props;
-    
+
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedProject, setSelectedProject] = useState(null);
@@ -20,10 +20,18 @@ export default function Index({ auth, projects, summary, filters }) {
                 timer: 2500,
                 showConfirmButton: false
             });
+
+            if (selectedProject) {
+                const updated = projects.data.find((p) => p.id === selectedProject.id);
+                if (updated) {
+                    setSelectedProject(updated);
+                }
+            }
+
             // Tutup modal secara otomatis jika ada aksi validasi sukses
             setIsModalOpen(false);
         }
-    }, [flash]);
+    }, [flash, projects.data]);
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -40,10 +48,40 @@ export default function Index({ auth, projects, summary, filters }) {
         setSelectedProject(null);
     };
 
+    // Mengambil daftar foto dari relasi progress_photos (atau photos) dengan kolom path_foto
+    const getReportPhotos = (report) => {
+        if (!report) return [];
+        const photos = report.progress_photos || report.photos || [];
+        return photos
+            .map((photo) => {
+                const rawPath = photo?.path_foto || photo?.foto || photo?.path;
+                if (!rawPath) return null;
+                if (rawPath.startsWith('http') || rawPath.startsWith('/storage/')) {
+                    return { id: photo.id, url: rawPath };
+                }
+                if (rawPath.startsWith('storage/')) {
+                    return { id: photo.id, url: `/${rawPath}` };
+                }
+                return { id: photo.id, url: `/storage/${rawPath}` };
+            })
+            .filter(Boolean);
+    };
+
+    const handlePreviewFoto = (url, title = 'Foto Bukti Laporan') => {
+        Swal.fire({
+            title,
+            imageUrl: url,
+            imageAlt: title,
+            showCloseButton: true,
+            showConfirmButton: false,
+            width: '42rem',
+        });
+    };
+
     // Fungsi kalkulasi progres real-time, HANYA menghitung laporan berstatus 'approved'
     const calculateProjectProgress = (project) => {
         if (!project.work_items || project.work_items.length === 0) return 0;
-        
+
         let totalProgress = 0;
         project.work_items.forEach(item => {
             if (item.progress_reports && item.progress_reports.length > 0) {
@@ -63,8 +101,8 @@ export default function Index({ auth, projects, summary, filters }) {
     const handleStatusUpdate = (reportId, newStatus) => {
         Swal.fire({
             title: newStatus === 'approved' ? 'Setujui Laporan?' : 'Tolak Laporan?',
-            text: newStatus === 'approved' 
-                ? "Nilai progres akan ditambahkan secara permanen ke grafik proyek." 
+            text: newStatus === 'approved'
+                ? "Nilai progres akan ditambahkan secara permanen ke grafik proyek."
                 : "Laporan akan dikembalikan ke Site Manager untuk direvisi.",
             icon: 'warning',
             showCancelButton: true,
@@ -95,7 +133,7 @@ export default function Index({ auth, projects, summary, filters }) {
 
             <div className="py-8">
                 <div className="max-w-7xl mx-auto sm:px-6 lg:px-8">
-                    
+
                     {/* Ringkasan Eksekutif */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
                         <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-100 flex items-center">
@@ -137,15 +175,15 @@ export default function Index({ auth, projects, summary, filters }) {
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                         <XAxis dataKey="name" angle={-15} textAnchor="end" interval={0} tick={{ fontSize: 12 }} />
                                         <YAxis domain={[0, 100]} unit="%" />
-                                        <Tooltip 
+                                        <Tooltip
                                             formatter={(value) => [`${value}%`, 'Progres']}
                                             labelFormatter={(label, payload) => payload[0] ? payload[0].payload.fullName : label}
                                         />
                                         <Bar dataKey="progres" fill="#3b82f6" radius={[6, 6, 0, 0]}>
                                             {chartData.map((entry, index) => (
-                                                <Cell 
-                                                    key={`cell-${index}`} 
-                                                    fill={entry.progres < 50 ? '#ef4444' : entry.progres < 100 ? '#f59e0b' : '#10b981'} 
+                                                <Cell
+                                                    key={`cell-${index}`}
+                                                    fill={entry.progres < 50 ? '#ef4444' : entry.progres < 100 ? '#f59e0b' : '#10b981'}
                                                 />
                                             ))}
                                         </Bar>
@@ -164,7 +202,7 @@ export default function Index({ auth, projects, summary, filters }) {
                         <div className="p-6">
                             <div className="flex flex-col md:flex-row justify-between items-center mb-6">
                                 <h3 className="text-lg font-bold text-gray-800">Monitoring & Validasi Laporan Proyek</h3>
-                                
+
                                 <div className="flex gap-4 w-full md:w-auto mt-4 md:mt-0">
                                     <form onSubmit={handleSearch} className="flex">
                                         <input
@@ -199,10 +237,10 @@ export default function Index({ auth, projects, summary, filters }) {
                                                 const currentProgress = calculateProjectProgress(project);
                                                 return (
                                                     <tr key={project.id} className="bg-white border-b hover:bg-gray-50">
-                                                        <td className="px-6 py-4 font-medium text-gray-900">{project.nama_proyek} <br/><span className="text-xs text-gray-400">{project.lokasi}</span></td>
+                                                        <td className="px-6 py-4 font-medium text-gray-900">{project.nama_proyek} <br /><span className="text-xs text-gray-400">{project.lokasi}</span></td>
                                                         <td className="px-6 py-4">{project.site_manager?.name || '-'}</td>
                                                         <td className="px-6 py-4 text-xs">
-                                                            Mulai: {project.tanggal_mulai} <br/>
+                                                            Mulai: {project.tanggal_mulai} <br />
                                                             Estimasi: {project.estimasi_penyelesaian}
                                                         </td>
                                                         <td className="px-6 py-4">
@@ -214,8 +252,8 @@ export default function Index({ auth, projects, summary, filters }) {
                                                             </div>
                                                         </td>
                                                         <td className="px-6 py-4 flex justify-center gap-2">
-                                                            <button 
-                                                                onClick={() => openDetailModal(project)} 
+                                                            <button
+                                                                onClick={() => openDetailModal(project)}
                                                                 className="text-blue-600 hover:text-blue-800 font-medium bg-blue-100 px-3 py-1 rounded shadow-sm"
                                                             >
                                                                 Tinjau Laporan
@@ -264,7 +302,7 @@ export default function Index({ auth, projects, summary, filters }) {
                                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                             </button>
                         </div>
-                        
+
                         <div className="p-6">
                             <div className="mb-4 pb-4 border-b">
                                 <h4 className="font-bold text-lg text-indigo-700">{selectedProject.nama_proyek}</h4>
@@ -275,9 +313,10 @@ export default function Index({ auth, projects, summary, filters }) {
                                 {selectedProject.work_items && selectedProject.work_items.length > 0 ? (
                                     selectedProject.work_items.map((item, index) => {
                                         // Mengambil laporan terakhir (terlepas statusnya) untuk diverifikasi Pimpinan
-                                        const latestReport = item.progress_reports && item.progress_reports.length > 0 
-                                            ? item.progress_reports[item.progress_reports.length - 1] 
+                                        const latestReport = item.progress_reports && item.progress_reports.length > 0
+                                            ? item.progress_reports[item.progress_reports.length - 1]
                                             : null;
+                                        const reportPhotos = getReportPhotos(latestReport);
 
                                         return (
                                             <div key={index} className="p-4 bg-gray-50 rounded-lg border border-gray-200">
@@ -292,7 +331,7 @@ export default function Index({ auth, projects, summary, filters }) {
                                                         </div>
                                                     )}
                                                 </div>
-                                                
+
                                                 {latestReport ? (
                                                     <div className="mt-3 pt-3 border-t border-gray-200">
                                                         <div className="grid grid-cols-2 gap-4 text-sm mb-3">
@@ -312,17 +351,45 @@ export default function Index({ auth, projects, summary, filters }) {
                                                             <span className="font-medium text-gray-800 italic">{latestReport.catatan || 'Tidak ada catatan.'}</span>
                                                         </div>
 
+                                                        {/* Foto Bukti Laporan dari tabel progress_photos */}
+                                                        <div className="text-sm mb-4">
+                                                            <span className="text-gray-500 block mb-2">Foto Bukti Lapangan:</span>
+                                                            {reportPhotos.length > 0 ? (
+                                                                <div className="flex flex-wrap gap-3">
+                                                                    {reportPhotos.map((photo, pIdx) => (
+                                                                        <div key={photo.id || pIdx} className="group relative">
+                                                                            <img
+                                                                                src={photo.url}
+                                                                                alt={`Bukti ${item.nama_item} #${pIdx + 1}`}
+                                                                                onClick={() => handlePreviewFoto(photo.url, `${item.nama_item} - ${latestReport.tanggal_laporan}`)}
+                                                                                className="w-36 h-24 object-cover rounded-md border border-gray-300 cursor-pointer hover:opacity-90 transition"
+                                                                            />
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => handlePreviewFoto(photo.url, `${item.nama_item} - ${latestReport.tanggal_laporan}`)}
+                                                                                className="mt-1 block text-xs text-blue-600 hover:underline font-medium"
+                                                                            >
+                                                                                Perbesar foto
+                                                                            </button>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                            ) : (
+                                                                <span className="text-xs text-gray-400 italic">Tidak ada foto dilampirkan.</span>
+                                                            )}
+                                                        </div>
+
                                                         {/* Tombol Aksi Persetujuan jika status masih Pending */}
                                                         {(!latestReport.status || latestReport.status === 'pending') && (
                                                             <div className="flex gap-2 mt-4 bg-white p-3 rounded border">
                                                                 <p className="text-xs text-gray-500 w-full flex items-center">Aksi untuk laporan ini:</p>
-                                                                <button 
+                                                                <button
                                                                     onClick={() => handleStatusUpdate(latestReport.id, 'approved')}
                                                                     className="bg-green-500 text-white px-4 py-1.5 text-sm font-medium rounded hover:bg-green-600 transition-colors whitespace-nowrap"
                                                                 >
                                                                     Setujui Laporan
                                                                 </button>
-                                                                <button 
+                                                                <button
                                                                     onClick={() => handleStatusUpdate(latestReport.id, 'rejected')}
                                                                     className="bg-red-500 text-white px-4 py-1.5 text-sm font-medium rounded hover:bg-red-600 transition-colors whitespace-nowrap"
                                                                 >

@@ -14,7 +14,7 @@ class PimpinanDashboardController extends Controller
     public function index(Request $request)
     {
         // Mengambil data proyek beserta relasinya untuk kalkulasi progres
-        $query = Project::with(['siteManager', 'workItems.progressReports']);
+        $query = Project::with(['siteManager', 'workItems.progressReports.progressPhotos']);
 
         // Fitur Search
         if ($request->has('search') && $request->search != '') {
@@ -22,7 +22,7 @@ class PimpinanDashboardController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('nama_proyek', 'like', "%{$search}%")
                   ->orWhere('lokasi', 'like', "%{$search}%");
-            });
+            }); 
         }
 
         // Pagination 5
